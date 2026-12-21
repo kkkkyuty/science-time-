@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>물체 낙하 운동 시뮬레이션 | 과학 수업 도구</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 상단 헤더 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+            <polyline points="8 11 12 15 16 11"></polyline>
+            <circle cx="12" cy="19" r="2.2" fill="currentColor" stroke="none"></circle>
+          </svg>
+        </div>
+        <div>
+          <h1>물체 낙하 운동 시뮬레이션</h1>
+          <p class="subtitle">자유낙하 · 연직 투하 · 공기 저항과 종단 속도 탐구</p>
+        </div>
+      </div>
+
+      <div class="preset-bar" role="group" aria-label="수업 시나리오 프리셋">
+        <button class="preset-btn active" data-preset="basic">자유낙하 기초</button>
+        <button class="preset-btn" data-preset="vacuum-compare">진공 비교 (쇠구슬·깃털)</button>
+        <button class="preset-btn" data-preset="air-compare">공기 중 비교 (쇠구슬·깃털)</button>
+        <button class="preset-btn" data-preset="terminal">종단 속도 탐구</button>
+        <button class="preset-btn" data-preset="throw-up">연직 위로 던지기</button>
+        <button class="preset-btn" data-preset="moon">달 표면 낙하</button>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="analysis-menu-wrap" id="analysisMenuWrap">
+          <button type="button" class="analysis-trigger" id="analysisMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="analysisMenu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="20" x2="20" y2="20"></line>
+              <rect x="6" y="12" width="3" height="6" rx="1"></rect>
+              <rect x="11" y="8" width="3" height="10" rx="1"></rect>
+              <rect x="16" y="4" width="3" height="14" rx="1"></rect>
+            </svg>
+            <span>실시간 분석</span>
+            <span class="analysis-count hidden" id="analysisCount">0</span>
+            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <div class="analysis-menu hidden" id="analysisMenu" role="menu" aria-label="실시간 분석 창 선택">
+            <div class="analysis-menu-head">
+              <strong>표시할 분석 창 선택</strong>
+              <span class="menu-hint">원하는 항목만 열어볼 수 있습니다</span>
+            </div>
+            <label class="menu-option">
+              <input type="checkbox" data-panel="telemetry" />
+              <span class="menu-opt-text">
+                <strong>실시간 측정값</strong>
+                <small>높이·속도·가속도·에너지 막대</small>
+              </span>
+            </label>
+            <label class="menu-option">
+              <input type="checkbox" data-panel="graph" />
+              <span class="menu-opt-text">
+                <strong>실시간 그래프</strong>
+                <small>h-t · v-t · |v|-t · a-t · E-t</small>
+              </span>
+            </label>
+            <label class="menu-option">
+              <input type="checkbox" data-panel="table" />
+              <span class="menu-opt-text">
+                <strong>측정 기록 표</strong>
+                <small>시간별 기록 및 CSV 내보내기</small>
+              </span>
+            </label>
+            <label class="menu-option">
+              <input type="checkbox" data-panel="concepts" />
+              <span class="menu-opt-text">
+                <strong>공식 · 탐구 포인트</strong>
+                <small>핵심 공식 및 수업 활용 팁</small>
+              </span>
+            </label>
+            <div class="analysis-menu-actions">
+              <button type="button" class="mini-btn" id="openAllAnalysisBtn">모두 열기</button>
+              <button type="button" class="mini-btn" id="closeAllAnalysisBtn">모두 닫기</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="toggle-chip" for="compareToggle" title="두 물체를 동시에 낙하시켜 비교합니다">
+          <input type="checkbox" id="compareToggle" />
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          <span class="toggle-label">비교 모드</span>
+        </label>
+      </div>
+    </header>
+
+    <!-- 메인 3단 레이아웃 (분석 창 닫힘 시 2단으로 자동 확장) -->
+    <main class="workspace analysis-closed" id="workspace">
+      <!-- 왼쪽: 실험 조건 제어 패널 -->
+      <aside class="panel controls-panel" aria-label="실험 설정">
+        <section class="control-section">
+          <h2 class="section-title">실험 환경</h2>
+
+          <div class="segmented" role="radiogroup" aria-label="공기 저항 여부">
+            <button type="button" class="seg-btn active" data-air="false">진공 (저항 없음)</button>
+            <button type="button" class="seg-btn" data-air="true">공기 중 (저항 있음)</button>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="gravitySlider">중력 가속도 <em>g</em></label>
+              <span class="value-badge" id="gravityValue">9.80 m/s²</span>
+            </div>
+            <div class="gravity-chips" role="group" aria-label="천체 중력 프리셋">
+              <button type="button" class="chip active" data-g="9.8">지구</button>
+              <button type="button" class="chip" data-g="1.62">달</button>
+              <button type="button" class="chip" data-g="3.72">화성</button>
+              <button type="button" class="chip" data-g="24.79">목성</button>
+            </div>
+            <input type="range" id="gravitySlider" min="1" max="25" step="0.01" value="9.8" />
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="heightSlider">초기 높이 <em>h₀</em></label>
+              <span class="value-badge" id="heightValue">20.0 m</span>
+            </div>
+            <input type="range" id="heightSlider" min="5" max="100" step="1" value="20" />
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="velocitySlider">초기 속도 <em>v₀</em> <small>(위 + / 아래 −)</small></label>
+              <span class="value-badge" id="velocityValue">0.0 m/s</span>
+            </div>
+            <input type="range" id="velocitySlider" min="-20" max="20" step="0.5" value="0" />
+            <div class="mini-actions">
+              <button type="button" class="mini-btn" data-v0="-10">아래로 -10</button>
+              <button type="button" class="mini-btn" data-v0="0">자유낙하 0</button>
+              <button type="button" class="mini-btn" data-v0="12">위로 +12</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="control-section object-section object-a">
+          <div class="section-head">
+            <h2 class="section-title"><span class="dot dot-a"></span>물체 A</h2>
+            <select id="presetA" aria-label="물체 A 종류">
+              <option value="steel">쇠구슬 (1.0 kg)</option>
+              <option value="bowling">볼링공 (5.0 kg)</option>
+              <option value="basketball">농구공 (0.62 kg)</option>
+              <option value="pingpong">탁구공 (2.7 g)</option>
+              <option value="feather">깃털 (2.0 g)</option>
+              <option value="paper">종이 (5.0 g)</option>
+              <option value="custom">직접 설정</option>
+            </select>
+          </div>
+          <div class="object-sliders">
+            <div class="field compact">
+              <div class="field-head">
+                <label for="massA">질량 <em>m</em></label>
+                <span class="value-badge" id="massAValue">1.00 kg</span>
+              </div>
+              <input type="range" id="massA" min="0.001" max="10" step="0.0001" value="1.0" />
+            </div>
+            <div class="field compact">
+              <div class="field-head">
+                <label for="dragA">공기 저항 계수 <em>k</em> <small>(½ρC<sub>d</sub>A)</small></label>
+                <span class="value-badge" id="dragAValue">0.0008</span>
+              </div>
+              <input type="range" id="dragA" min="0.0001" max="0.06" step="0.0001" value="0.0008" />
+            </div>
+            <p class="terminal-hint" id="terminalA">진공 상태 (종단 속도 없음)</p>
+          </div>
+        </section>
+
+        <section class="control-section object-section object-b hidden" id="objectBPanel">
+          <div class="section-head">
+            <h2 class="section-title"><span class="dot dot-b"></span>물체 B</h2>
+            <select id="presetB" aria-label="물체 B 종류">
+              <option value="steel">쇠구슬 (1.0 kg)</option>
+              <option value="bowling">볼링공 (5.0 kg)</option>
+              <option value="basketball">농구공 (0.62 kg)</option>
+              <option value="pingpong">탁구공 (2.7 g)</option>
+              <option value="feather" selected>깃털 (2.0 g)</option>
+              <option value="paper">종이 (5.0 g)</option>
+              <option value="custom">직접 설정</option>
+            </select>
+          </div>
+          <div class="object-sliders">
+            <div class="field compact">
+              <div class="field-head">
+                <label for="massB">질량 <em>m</em></label>
+                <span class="value-badge" id="massBValue">0.002 kg</span>
+              </div>
+              <input type="range" id="massB" min="0.001" max="10" step="0.0001" value="0.002" />
+            </div>
+            <div class="field compact">
+              <div class="field-head">
+                <label for="dragB">공기 저항 계수 <em>k</em> <small>(½ρC<sub>d</sub>A)</small></label>
+                <span class="value-badge" id="dragBValue">0.0059</span>
+              </div>
+              <input type="range" id="dragB" min="0.0001" max="0.06" step="0.0001" value="0.0059" />
+            </div>
+            <p class="terminal-hint" id="terminalB">진공 상태 (종단 속도 없음)</p>
+          </div>
+        </section>
+
+        <section class="control-section">
+          <h2 class="section-title">시각화 도구</h2>
+          <div class="checkbox-grid">
+            <label class="check-item"><input type="checkbox" id="showStrobe" checked /> 연속 사진 (잔상)</label>
+            <label class="check-item"><input type="checkbox" id="showVelocity" checked /> 속도 벡터 <em>v</em></label>
+            <label class="check-item"><input type="checkbox" id="showForces" checked /> 힘 벡터 <em>mg, F<sub>d</sub></em></label>
+            <label class="check-item"><input type="checkbox" id="showLabels" checked /> 높이·속도 라벨</label>
+          </div>
+          <div class="field compact strobe-field" id="strobeIntervalField">
+            <div class="field-head">
+              <span class="field-label">연속 사진 간격</span>
+              <span class="value-badge" id="strobeValue">0.20 s</span>
+            </div>
+            <div class="gravity-chips" role="group" aria-label="잔상 촬영 간격">
+              <button type="button" class="chip strobe-chip" data-dt="0.1">0.1s</button>
+              <button type="button" class="chip strobe-chip active" data-dt="0.2">0.2s</button>
+              <button type="button" class="chip strobe-chip" data-dt="0.5">0.5s</button>
+              <button type="button" class="chip strobe-chip" data-dt="1.0">1.0s</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- 가운데: 낙하 시뮬레이션 캔버스 + 재생 컨트롤 -->
+      <section class="panel stage-panel" aria-label="낙하 운동 화면">
+        <div class="stage-header">
+          <div class="env-pill" id="envBadge">
+            <span class="env-dot vacuum"></span>
+            <span id="envBadgeText">진공 챔버 · g = 9.80 m/s²</span>
+          </div>
+          <div class="time-pill">
+            <span>t =</span>
+            <strong id="timeDisplay">0.00</strong>
+            <span>s</span>
+          </div>
+        </div>
+
+        <div class="stage-canvas-wrap" id="stageWrap">
+          <canvas id="stageCanvas" aria-label="물체 낙하 애니메이션"></canvas>
+          <div class="stage-result-pill hidden" id="stageResultPill"></div>
+          <div class="vector-legend">
+            <span class="legend-item"><i class="swatch vel"></i>속도 v</span>
+            <span class="legend-item"><i class="swatch grav"></i>중력 mg</span>
+            <span class="legend-item" id="dragLegend"><i class="swatch drag"></i>공기 저항 F<sub>d</sub></span>
+          </div>
+        </div>
+
+        <div class="playback-bar">
+          <div class="playback-buttons">
+            <button type="button" class="btn btn-primary" id="playBtn">
+              <span id="playIcon">▶</span>
+              <span id="playText">낙하 시작</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="stepBackBtn" title="0.05초 이전 (←)">‹</button>
+            <button type="button" class="btn btn-secondary" id="stepFwdBtn" title="0.05초 다음 (→)">›</button>
+            <button type="button" class="btn btn-ghost" id="resetBtn" title="초기화 (R)">초기화</button>
+          </div>
+
+          <div class="speed-select" role="group" aria-label="재생 배속">
+            <button type="button" class="speed-btn" data-speed="0.1">0.1×</button>
+            <button type="button" class="speed-btn" data-speed="0.25">0.25×</button>
+            <button type="button" class="speed-btn" data-speed="0.5">0.5×</button>
+            <button type="button" class="speed-btn active" data-speed="1">1×</button>
+          </div>
+        </div>
+
+        <div class="scrubber-row">
+          <label for="timeScrubber" class="sr-only">시간 이동 슬라이더</label>
+          <input type="range" id="timeScrubber" min="0" max="1" step="0.001" value="0" disabled />
+          <span class="scrubber-max" id="scrubberMax">0.00 s</span>
+        </div>
+      </section>
+
+      <!-- 오른쪽: 실시간 측정값, 그래프, 데이터 표, 학습 정리 -->
+      <section class="analysis-column hidden" id="analysisColumn" aria-label="측정값 및 그래프 분석">
+        <!-- 실시간 수치 카드 -->
+        <div class="panel telemetry-panel hidden" id="telemetryPanel">
+          <div class="panel-mini-head">
+            <span class="panel-mini-title">실시간 측정값</span>
+            <button type="button" class="icon-close-btn" id="closeTelemetryBtn" aria-label="실시간 측정값 닫기" title="닫기">×</button>
+          </div>
+          <div class="telemetry-card" id="telemetryA">
+            <div class="tele-head">
+              <span class="tele-name"><span class="dot dot-a"></span><span id="nameA">물체 A · 쇠구슬</span></span>
+              <span class="status-tag" id="statusA">대기 중</span>
+            </div>
+            <div class="tele-grid">
+              <div class="metric"><span>높이 h</span><strong id="hA">20.00 m</strong></div>
+              <div class="metric"><span>낙하 거리 Δy</span><strong id="dyA">0.00 m</strong></div>
+              <div class="metric"><span>속도 v</span><strong id="vA">0.00 m/s</strong></div>
+              <div class="metric"><span>가속도 a</span><strong id="aA">-9.80 m/s²</strong></div>
+            </div>
+            <div class="energy-bar-wrap" title="위치에너지(보라) + 운동에너지(파랑)">
+              <div class="energy-bar-track">
+                <div class="energy-seg ep" id="epBarA" style="width: 100%"></div>
+                <div class="energy-seg ek" id="ekBarA" style="width: 0%"></div>
+              </div>
+              <div class="energy-labels">
+                <span id="epTextA">E<sub>p</sub> 196.0 J</span>
+                <span id="ekTextA">E<sub>k</sub> 0.0 J</span>
+                <span id="emTextA">합 196.0 J</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="telemetry-card hidden" id="telemetryB">
+            <div class="tele-head">
+              <span class="tele-name"><span class="dot dot-b"></span><span id="nameB">물체 B · 깃털</span></span>
+              <span class="status-tag" id="statusB">대기 중</span>
+            </div>
+            <div class="tele-grid">
+              <div class="metric"><span>높이 h</span><strong id="hB">20.00 m</strong></div>
+              <div class="metric"><span>낙하 거리 Δy</span><strong id="dyB">0.00 m</strong></div>
+              <div class="metric"><span>속도 v</span><strong id="vB">0.00 m/s</strong></div>
+              <div class="metric"><span>가속도 a</span><strong id="aB">-9.80 m/s²</strong></div>
+            </div>
+            <div class="energy-bar-wrap" title="위치에너지(보라) + 운동에너지(주황)">
+              <div class="energy-bar-track">
+                <div class="energy-seg ep" id="epBarB" style="width: 100%"></div>
+                <div class="energy-seg ek-b" id="ekBarB" style="width: 0%"></div>
+              </div>
+              <div class="energy-labels">
+                <span id="epTextB">E<sub>p</sub> 0.39 J</span>
+                <span id="ekTextB">E<sub>k</sub> 0.00 J</span>
+                <span id="emTextB">합 0.39 J</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 착지 비교 요약 배너 -->
+          <div class="result-banner hidden" id="resultBanner"></div>
+        </div>
+
+        <!-- 그래프 / 데이터표 / 개념 공식 탭 패널 -->
+        <div class="panel analysis-panel hidden" id="analysisTabsPanel">
+          <div class="view-tabs" role="tablist">
+            <button type="button" class="tab-btn active hidden" role="tab" aria-selected="true" data-view="graph">실시간 그래프</button>
+            <button type="button" class="tab-btn hidden" role="tab" aria-selected="false" data-view="table">측정 기록 표</button>
+            <button type="button" class="tab-btn hidden" role="tab" aria-selected="false" data-view="concepts">공식 · 탐구 포인트</button>
+            <button type="button" class="icon-close-btn tabs-close" id="closeAnalysisTabsBtn" aria-label="분석 창 닫기" title="닫기">×</button>
+          </div>
+
+          <!-- 그래프 뷰 -->
+          <div class="tab-content active" id="view-graph">
+            <div class="graph-toolbar">
+              <div class="graph-type-pills" role="group" aria-label="그래프 종류">
+                <button type="button" class="pill-btn active" data-graph="h">높이 (h-t)</button>
+                <button type="button" class="pill-btn" data-graph="v">속도 (v-t)</button>
+                <button type="button" class="pill-btn" data-graph="speed">속력 (|v|-t)</button>
+                <button type="button" class="pill-btn" data-graph="a">가속도 (a-t)</button>
+                <button type="button" class="pill-btn" data-graph="e">역학적 에너지</button>
+              </div>
+            </div>
+            <div class="graph-canvas-wrap" id="graphWrap">
+              <canvas id="graphCanvas" aria-label="운동 그래프"></canvas>
+              <div class="graph-tooltip hidden" id="graphTooltip"></div>
+            </div>
+            <p class="graph-caption" id="graphCaption">
+              <strong>높이-시간 (h-t)</strong>: 자유낙하 시 시간에 따라 포물선 형태로 떨어지며, 그래프의 기울기가 순간 속도입니다.
+            </p>
+          </div>
+
+          <!-- 측정 기록 표 뷰 -->
+          <div class="tab-content" id="view-table">
+            <div class="table-toolbar">
+              <span class="table-info" id="tableInfo">연속 사진 간격(0.20 s)마다 측정값을 기록합니다.</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">CSV 내보내기</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead id="tableHead">
+                  <tr>
+                    <th>t (s)</th>
+                    <th>h<sub>A</sub> (m)</th>
+                    <th>Δy<sub>A</sub> (m)</th>
+                    <th>v<sub>A</sub> (m/s)</th>
+                    <th>a<sub>A</sub> (m/s²)</th>
+                  </tr>
+                </thead>
+                <tbody id="tableBody">
+                  <tr><td colspan="5" class="empty-row">낙하를 시작하면 측정 데이터가 기록됩니다.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 공식 · 탐구 포인트 뷰 -->
+          <div class="tab-content" id="view-concepts">
+            <div class="concept-list">
+              <div class="concept-card">
+                <h3>1. 진공에서의 자유낙하 (등가속도 운동)</h3>
+                <p>공기 저항이 없으면 질량이나 모양과 관계없이 모든 물체가 같은 중력 가속도 <em>g</em>로 낙하합니다.</p>
+                <div class="formula-row">
+                  <code>v = v₀ − g·t</code>
+                  <code>h = h₀ + v₀·t − ½g·t²</code>
+                  <code>t<sub>착지</sub> = √(2h₀/g)</code>
+                </div>
+              </div>
+              <div class="concept-card">
+                <h3>2. 공기 저항과 종단 속도</h3>
+                <p>공기 중에서는 속력이 커질수록 공기 저항력 <code>F<sub>d</sub> = k·v²</code>가 커집니다. 중력과 저항력이 같아지면 알짜힘이 0이 되어 등속(종단 속도)으로 떨어집니다.</p>
+                <div class="formula-row">
+                  <code>F<sub>알짜</sub> = mg − k·v²</code>
+                  <code>v<sub>종단</sub> = √(mg / k)</code>
+                </div>
+              </div>
+              <div class="concept-card">
+                <h3>3. 역학적 에너지 보존</h3>
+                <p>진공에서는 위치에너지(<code>E<sub>p</sub> = mgh</code>)가 운동에너지(<code>E<sub>k</sub> = ½mv²</code>)로 전환되며 총합은 일정합니다. 공기 중에서는 저항력이 한 일만큼 에너지가 열 등으로 손실됩니다.</p>
+              </div>
+              <div class="concept-card tip">
+                <h3>수업 활용 팁</h3>
+                <ul>
+                  <li><strong>스페이스바</strong>: 시작/일시정지, <strong>← / →</strong>: 한 스텝 이동, <strong>R</strong>: 초기화</li>
+                  <li><strong>상단의 실시간 분석</strong> 버튼에서 측정값·그래프·기록 표·공식을 원하는 조합으로 열고 닫을 수 있습니다.</li>
+                  <li><strong>그래프 위에 마우스를 올리면</strong> 해당 시각의 정확한 수치를 확인할 수 있습니다.</li>
+                  <li><strong>연속 사진 간격</strong>을 0.2초로 두면 등간격 시간 동안 이동 거리가 1 : 3 : 5 : 7로 늘어남을 볼 수 있습니다.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="simulation.js"></script>
+</body>
+</html>
